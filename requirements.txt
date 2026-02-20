@@ -1,0 +1,9 @@
+langchain
+langchain-google-genai
+langchain-community
+langgraph
+datasets
+pandas
+duckduckgo-search
+python-dotenv
+streamlit
