@@ -24,10 +24,18 @@ RESTAURANTS_DB = DATA_DIR / "restaurants.db"
 # ── API Keys ─────────────────────────────────────────────────────────────────
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY", "")
 
-# ── Model Settings ───────────────────────────────────────────────────────────
+# ── Active LLM provider: "gemini" | "ollama" ──────────────────────────────────
+# Override via LLM_PROVIDER env var or the Streamlit UI switcher.
+LLM_PROVIDER = os.getenv("LLM_PROVIDER", "gemini")
+
+# ── Gemini Settings ───────────────────────────────────────────────────────────
 MODEL_NAME = "gemini-2.5-flash-lite"
 MODEL_PROVIDER = "google_genai"
 MODEL_TEMPERATURE = 0
+
+# ── Ollama Settings ───────────────────────────────────────────────────────────
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen3:4b")
+OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
 
 # ── HuggingFace Dataset IDs ─────────────────────────────────────────────────
 HF_INSTITUTIONS_DATASET = "Mahadih534/Institutional-Information-of-Bangladesh"

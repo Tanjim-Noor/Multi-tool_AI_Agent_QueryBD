@@ -3,12 +3,16 @@ Main AI Agent Builder.
 
 Creates a multi-tool LangChain agent that routes queries to the appropriate
 tool: Institutions DB, Hospitals DB, Restaurants DB, or Web Search.
+
+Supports two LLM providers:
+  - "gemini"  → Google Gemini via langchain-google-genai (requires GOOGLE_API_KEY)
+  - "ollama"  → local Ollama server via langchain-ollama (no API key needed)
 """
 
 from langchain.agents import create_agent
-from langchain.chat_models import init_chat_model
 
-from src.config import GOOGLE_API_KEY, MODEL_NAME, MODEL_PROVIDER, MODEL_TEMPERATURE
+from src.config import LLM_PROVIDER, OLLAMA_MODEL
+from src.llm import build_llm
 from src.tools.hospitals_tool import query_hospitals
 from src.tools.institutions_tool import query_institutions
 from src.tools.restaurants_tool import query_restaurants
@@ -73,17 +77,19 @@ from your own memory or training data.
 ALL_TOOLS = [query_institutions, query_hospitals, query_restaurants, web_search]
 
 
-def get_agent():
+def get_agent(provider: str | None = None, ollama_model: str = OLLAMA_MODEL):
     """Create and return the main multi-tool AI agent.
+
+    Args:
+        provider: ``"gemini"`` or ``"ollama"``. Defaults to ``LLM_PROVIDER``
+            from config (which reads the ``LLM_PROVIDER`` env var).
+        ollama_model: Ollama model tag override (e.g. ``"llama3.2:3b"``).
 
     Returns:
         A LangChain agent executor that can route queries to the appropriate tool.
     """
-    llm = init_chat_model(
-        f"{MODEL_PROVIDER}:{MODEL_NAME}",
-        temperature=MODEL_TEMPERATURE,
-        api_key=GOOGLE_API_KEY,
-    )
+    active_provider = provider or LLM_PROVIDER
+    llm = build_llm(active_provider, ollama_model)
 
     agent = create_agent(
         llm,

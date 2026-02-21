@@ -7,18 +7,12 @@ sub-agent to translate questions into SQL queries.
 """
 
 from langchain.agents import create_agent
-from langchain.chat_models import init_chat_model
 from langchain.tools import tool
 from langchain_community.agent_toolkits import SQLDatabaseToolkit
 from langchain_community.utilities import SQLDatabase
 
-from src.config import (
-    GOOGLE_API_KEY,
-    INSTITUTIONS_DB,
-    MODEL_NAME,
-    MODEL_PROVIDER,
-    MODEL_TEMPERATURE,
-)
+from src.config import INSTITUTIONS_DB
+from src.llm import build_llm
 
 # ── System prompt for the SQL sub-agent ──────────────────────────────────────
 _SYSTEM_PROMPT = """You are a SQL expert that queries the 'institutions' table in a
@@ -55,32 +49,16 @@ Rules:
 """
 
 
-def _get_institutions_agent():
-    """Create and return a SQL sub-agent for institutions.db."""
+def _make_institutions_agent():
+    """Create a fresh SQL sub-agent for institutions.db using the active provider."""
     db = SQLDatabase.from_uri(f"sqlite:///{INSTITUTIONS_DB}")
-    llm = init_chat_model(
-        f"{MODEL_PROVIDER}:{MODEL_NAME}",
-        temperature=MODEL_TEMPERATURE,
-        api_key=GOOGLE_API_KEY,
-    )
+    llm = build_llm()
     toolkit = SQLDatabaseToolkit(db=db, llm=llm)
-    agent = create_agent(
+    return create_agent(
         llm,
         toolkit.get_tools(),
         system_prompt=_SYSTEM_PROMPT,
     )
-    return agent
-
-
-# Lazy singleton
-_agent = None
-
-
-def _get_agent():
-    global _agent
-    if _agent is None:
-        _agent = _get_institutions_agent()
-    return _agent
 
 
 @tool
@@ -94,7 +72,7 @@ def query_institutions(query: str) -> str:
     Args:
         query: A natural language question about institutions in Bangladesh.
     """
-    agent = _get_agent()
+    agent = _make_institutions_agent()
     result = agent.invoke(
         {"messages": [{"role": "user", "content": query}]}
     )

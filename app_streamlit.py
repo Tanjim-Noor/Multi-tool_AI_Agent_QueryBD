@@ -12,6 +12,7 @@ import streamlit as st
 from langchain_core.messages import AIMessage, ToolMessage
 
 from src.agent import get_agent
+from src.config import LLM_PROVIDER, OLLAMA_MODEL
 
 # ── Tool Display Metadata ────────────────────────────────────────────────────
 TOOL_META = {
@@ -59,6 +60,45 @@ with st.sidebar:
         """
     )
     st.markdown("---")
+
+    # ── LLM Provider Switcher ─────────────────────────────────────────────────
+    st.markdown("### 🤖 LLM Provider")
+    provider_choice = st.radio(
+        "Select provider",
+        options=["gemini", "ollama"],
+        index=0 if LLM_PROVIDER == "gemini" else 1,
+        format_func=lambda p: "☁️  Google Gemini" if p == "gemini" else "🦙  Ollama (local)",
+        label_visibility="collapsed",
+    )
+
+    ollama_model_input = OLLAMA_MODEL  # default from config
+    if provider_choice == "gemini":
+        st.caption("Uses `gemini-2.5-flash-lite` via Google AI. Requires `GOOGLE_API_KEY` in `.env`.")
+    else:
+        ollama_model_input = st.text_input(
+            "Ollama model tag",
+            value=OLLAMA_MODEL,
+            placeholder="e.g. qwen2.5:7b, llama3.2:3b",
+            help="Any model tag pulled via `ollama pull <model>`.",
+        )
+        st.caption("Runs locally at `http://localhost:11434`. No API key needed.")
+        st.warning(
+            "⚠️ **Tool calling required.** Not all Ollama models support tools. "
+            "Recommended: `qwen2.5:7b`, `qwen2.5:3b`, `qwen3:4b`, `llama3.2:3b`, `llama3.1:8b`, `mistral:7b`.  \n"
+            "Models that **do NOT** work: `gemma3:*`, `gemma2:*`.",
+            icon=None,
+        )
+
+    # Re-initialize agent when provider or model changes
+    prev_provider = st.session_state.get("_provider")
+    prev_ollama_model = st.session_state.get("_ollama_model")
+    if provider_choice != prev_provider or ollama_model_input != prev_ollama_model:
+        st.session_state["_provider"] = provider_choice
+        st.session_state["_ollama_model"] = ollama_model_input
+        # Clear existing agent so it gets rebuilt below
+        st.session_state.pop("agent", None)
+
+    st.markdown("---")
     st.markdown("### 💡 Example Queries")
     example_queries = [
         "List top 10 hospitals in Dhaka.",
@@ -74,7 +114,7 @@ with st.sidebar:
     st.markdown("---")
     st.markdown(
         """
-        **Tech Stack:** LangChain · Google Gemini · SQLite · DuckDuckGo
+        **Tech Stack:** LangChain · Gemini / Ollama · SQLite · DuckDuckGo
         **Data:** HuggingFace Datasets
         """
     )
@@ -84,18 +124,38 @@ if "messages" not in st.session_state:
     st.session_state.messages = []
 
 if "agent" not in st.session_state:
-    with st.spinner("Initializing AI Agent..."):
+    _label = (
+        f"Initializing Gemini agent (`gemini-2.5-flash-lite`)..."
+        if provider_choice == "gemini"
+        else f"Initializing Ollama agent (`{ollama_model_input}`)..."
+    )
+    with st.spinner(_label):
         try:
-            st.session_state.agent = get_agent()
+            st.session_state.agent = get_agent(
+                provider=provider_choice,
+                ollama_model=ollama_model_input,
+            )
         except Exception as e:
             st.error(f"Failed to initialize agent: {e}")
-            st.info("Make sure GOOGLE_API_KEY is set in your .env file.")
+            if provider_choice == "gemini":
+                st.info("Make sure `GOOGLE_API_KEY` is set in your `.env` file.")
+            else:
+                st.info(
+                    f"Make sure Ollama is running (`ollama serve`) "
+                    f"and the model is pulled (`ollama pull {ollama_model_input}`)."
+                )
             st.stop()
 
 # ── Chat Header ──────────────────────────────────────────────────────────────
 st.title("🇧🇩 Multi-Tool AI Agent for Bangladesh")
+_active_model = (
+    "gemini-2.5-flash-lite (Google Gemini)"
+    if provider_choice == "gemini"
+    else f"{ollama_model_input} (Ollama local)"
+)
 st.caption(
-    "Ask me about institutions, hospitals, restaurants, or general knowledge about Bangladesh!"
+    f"Active model: **{_active_model}** — "
+    "Ask about institutions, hospitals, restaurants, or general knowledge about Bangladesh!"
 )
 
 # ── Display Chat History ─────────────────────────────────────────────────────
