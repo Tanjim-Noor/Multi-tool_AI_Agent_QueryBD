@@ -4,6 +4,6 @@ langchain-community
 langgraph
 datasets
 pandas
-duckduckgo-search
+ddgs
 python-dotenv
 streamlit

@@ -9,7 +9,7 @@ from langchain.tools import tool
 from langchain_community.tools import DuckDuckGoSearchResults
 
 
-_search = DuckDuckGoSearchResults(num_results=5)
+_search = DuckDuckGoSearchResults(max_results=5)
 
 
 @tool
